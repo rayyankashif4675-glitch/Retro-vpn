@@ -1,0 +1,31 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: android-actions/setup-android@v4
+      - name: Get base project and add your files
+        run: |
+          unzip -q ./*.zip -d extra
+          git clone https://github.com/schwabe/ics-openvpn.git app
+          cd app
+          git checkout 406ca60e
+          git submodule update --init --recursive
+          cp -r ../extra/main/. main/
+          git apply ../extra/retro_vpn.patch
+      - name: Build
+        run: |
+          mkdir -p ~/.gradle
+          printf 'org.gradle.jvmargs=-Xmx3g\nkotlin.daemon.jvmargs=-Xmx2g\n' > ~/.gradle/gradle.properties
+          cd app
+          ./gradlew assembleYourvpnOvpn2Debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retro-vpn-apk
+          path: app/main/build/outputs/apk/yourvpnOvpn2/debug/*.apk
